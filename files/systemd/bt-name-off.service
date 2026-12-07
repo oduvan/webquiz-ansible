@@ -7,3 +7,6 @@ Documentation=https://github.com/oduvan/webquiz-ansible
 # needed for a short time after boot.
 Type=oneshot
 ExecStart=/usr/local/bin/bt-name.sh stop
+# Same reason as in bt-name.service: oneshot has no start time limit. The
+# longest normal run of "stop" is about 4 minutes.
+TimeoutStartSec=5min
