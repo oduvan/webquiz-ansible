@@ -1,0 +1,11 @@
+[Unit]
+Description=Switch Bluetooth off 10 minutes after boot
+Documentation=https://github.com/oduvan/webquiz-ansible
+
+[Timer]
+# How long the Bluetooth name stays visible after each boot. Change this one
+# line to make that time longer or shorter.
+OnBootSec=10min
+
+[Install]
+WantedBy=timers.target

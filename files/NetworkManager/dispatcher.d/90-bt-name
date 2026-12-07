@@ -1,0 +1,23 @@
+#!/bin/sh
+#
+# 90-bt-name - Refresh the Bluetooth name when the Wi-Fi changes.
+#
+# NetworkManager runs every script in this folder on each network event, with
+# the interface as $1 and the event as $2. This one reacts to the events that
+# change what the Bluetooth name should say: joining a network or raising a
+# hotspot (up), leaving it (down), and getting a new DHCP address
+# (dhcp4-change).
+#
+# It only asks systemd to rerun bt-name.service. --no-block matters:
+# NetworkManager waits for these scripts, and the service may itself wait for
+# Bluetooth to be ready. The network should not wait on Bluetooth.
+
+[ "$1" = "wlan0" ] || exit 0
+
+case "$2" in
+  up|down|dhcp4-change)
+    systemctl restart --no-block bt-name.service
+    ;;
+esac
+
+exit 0

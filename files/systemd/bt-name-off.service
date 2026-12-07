@@ -1,0 +1,9 @@
+[Unit]
+Description=Switch Bluetooth off until the next boot
+Documentation=https://github.com/oduvan/webquiz-ansible
+
+[Service]
+# Started by bt-name-off.timer. Saves power: the Bluetooth name is only
+# needed for a short time after boot.
+Type=oneshot
+ExecStart=/usr/local/bin/bt-name.sh stop
