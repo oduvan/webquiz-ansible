@@ -203,7 +203,6 @@
     - { src: "../files/scripts/wifi-lib.sh", dest: "/usr/local/bin/wifi-lib.sh" }
     - { src: "../files/scripts/wifi-try.sh", dest: "/usr/local/bin/wifi-try.sh" }
     - { src: "../files/scripts/wifi-setup-server.py", dest: "/usr/local/bin/wifi-setup-server.py" }
-    - { src: "../files/scripts/bt-name.sh", dest: "/usr/local/bin/bt-name.sh" }
 
 - name: Copy systemd files
   copy:
@@ -218,9 +217,6 @@
     - { src: "../files/systemd/ansible-pull.service", dest: "/etc/systemd/system/ansible-pull.service" }
     - { src: "../files/systemd/save-boot-journal.service", dest: "/etc/systemd/system/save-boot-journal.service" }
     - { src: "../files/systemd/wifi-setup-server.service", dest: "/etc/systemd/system/wifi-setup-server.service" }
-    - { src: "../files/systemd/bt-name.service", dest: "/etc/systemd/system/bt-name.service" }
-    - { src: "../files/systemd/bt-name-off.service", dest: "/etc/systemd/system/bt-name-off.service" }
-    - { src: "../files/systemd/bt-name-off.timer", dest: "/etc/systemd/system/bt-name-off.timer" }
   notify: reload systemd
 
 - name: Copy configuration files
@@ -251,17 +247,6 @@
     mode: '0644'
     backup: no
 
-# Hook that puts the new IP address and Wi-Fi name into the Bluetooth name
-# every time the Wi-Fi changes. See files/scripts/bt-name.sh.
-- name: Copy NetworkManager hook for the Bluetooth name
-  copy:
-    src: ../files/NetworkManager/dispatcher.d/90-bt-name
-    dest: /etc/NetworkManager/dispatcher.d/90-bt-name
-    owner: root
-    group: root
-    mode: '0755'
-    backup: no
-
 # Enable services for boot (don't start them - they run at boot time)
 - name: Enable systemd services
   systemd:
@@ -271,8 +256,6 @@
   loop:
     - start-hotspot
     - save-boot-journal
-    - bt-name.service
-    - bt-name-off.timer
 
 # Handle ansible-pull separately - just enable it, don't try to start it
 # (it's already running when this playbook executes)
@@ -282,3 +265,58 @@
     enabled: yes
     daemon_reload: yes
 
+# Bluetooth name: shows the IP address and Wi-Fi network for 10 minutes after
+# boot. See files/scripts/bt-name.sh.
+#
+# This is a nice-to-have, so it comes last and may not break the deploy. If any
+# step here fails, the rescue below prints a warning and the run still ends as
+# a success. Nothing else depends on these services, so the rest of the device
+# works without them.
+- name: Bluetooth name
+  block:
+    - name: Copy the Bluetooth name script
+      copy:
+        src: ../files/scripts/bt-name.sh
+        dest: /usr/local/bin/bt-name.sh
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Copy the Bluetooth name systemd files
+      copy:
+        src: "../files/systemd/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - bt-name.service
+        - bt-name-off.service
+        - bt-name-off.timer
+
+    # Reruns bt-name.service every time the Wi-Fi changes.
+    - name: Copy the NetworkManager hook for the Bluetooth name
+      copy:
+        src: ../files/NetworkManager/dispatcher.d/90-bt-name
+        dest: /etc/NetworkManager/dispatcher.d/90-bt-name
+        owner: root
+        group: root
+        mode: '0755'
+
+    # Enable only. They run at boot: bt-name when Bluetooth starts, and the
+    # timer 10 minutes after boot.
+    - name: Enable the Bluetooth name services
+      systemd:
+        name: "{{ item }}"
+        enabled: yes
+        daemon_reload: yes
+      loop:
+        - bt-name.service
+        - bt-name-off.timer
+
+  rescue:
+    - name: Warn that the Bluetooth name is not set up
+      debug:
+        msg: >-
+          WARNING: setting up the Bluetooth name failed (see the error above).
+          Everything else is set up; the device works without it.
