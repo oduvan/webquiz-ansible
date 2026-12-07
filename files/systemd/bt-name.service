@@ -20,6 +20,11 @@ Type=oneshot
 # "systemctl restart" reruns it on each network change.
 RemainAfterExit=yes
 ExecStart=/usr/local/bin/bt-name.sh
+# Type=oneshot has no start time limit, so a hang here (bluetoothd stuck)
+# would leave the unit "activating" forever and the system "starting". The
+# script's longest normal run is about 3 minutes; past 4 it is stuck. systemd
+# then stops it and marks it failed. Nothing else waits for this service.
+TimeoutStartSec=4min
 
 [Install]
 # Runs at boot as soon as Bluetooth is up. The network may not be ready yet;
