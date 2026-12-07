@@ -145,14 +145,19 @@ normal path for a freshly flashed card: it has no network configuration at all.
    **http://10.42.0.1/wifi/**.
 4. Pick a network you saved earlier, or press **Scan for networks** and enter
    the password. Naming it keeps it in the list for next time.
-5. Check the **fixed address** this device should use. It is required, not
-   optional: with a DHCP lease you would have no reliable way to reach the
-   device after it reboots, and there is no second chance to ask once it has
-   left the setup hotspot.
+5. Choose how the device gets its address:
+   - **Automatic** (the default). The network name and password are all you
+     need: the router gives the address. To find that address after the
+     reboot, scan for Bluetooth devices from a phone or laptop: for 10 minutes
+     after each boot, the device's Bluetooth name shows its address and network
+     (see [Finding the Device with Bluetooth](#finding-the-device-with-bluetooth)).
+     The router may give a different address after a later reboot.
+   - **Fixed address**. You type the address, and it never changes. Use this
+     when people need to reach the device at the same address every time.
 
-   All four boxes come prefilled so you edit rather than type. The values are
-   taken from the first of these that has an address, and the form says which
-   one it used:
+   For a fixed address, all four boxes come prefilled so you edit rather than
+   type. The values are taken from the first of these that has an address,
+   and the form says which one it used:
 
    | Source | When |
    |--------|------|
@@ -207,10 +212,11 @@ failed, and the page then shows the result.
 
 Both config formats match [`files/wifi.conf.example`](files/wifi.conf.example),
 so you can also write them by hand from any computer that can read the card.
-A hand-written `wifi.conf` may still leave the static-IP fields out and take a
-DHCP lease; it is only the setup page that insists on a fixed address.
+A file without the `IPADDR`, `GATEWAY` and `DNS` lines uses an automatic
+address (DHCP). This is what the setup page writes when you pick
+**Automatic**.
 
-> **Pick an address your router will not hand out.** A static address inside the
+> **For a fixed address, pick one your router will not hand out.** A static address inside the
 > router's DHCP pool can be leased to another device while this one is off, and
 > then two machines answer on it. That shows up as changing SSH host keys and
 > both devices becoming intermittently unreachable. Either choose an address

@@ -94,28 +94,43 @@ def build_config(form, name=None):
     lines.append("SSID=%s" % shlex.quote(ssid))
     lines.append("PASSWORD=%s" % shlex.quote(password))
 
-    # A static address is required, not optional. With DHCP the operator has no
-    # way to know where the device will be after it reboots: the lease can
-    # change, and there is no second chance to ask once the device has left the
-    # setup hotspot. A fixed address is the whole point of configuring it here.
-    ipaddr = _clean(form.get("ipaddr"))
-    gateway = _clean(form.get("gateway"))
-    dns = _clean(form.get("dns")) or DEFAULT_DNS
-    prefix = _clean(form.get("ipprefix")) or DEFAULT_PREFIX
+    # The address is either automatic (DHCP) or fixed.
+    #
+    # Automatic: the router picks the address, so the file has no IP lines and
+    # wifi-lib.sh uses DHCP. The operator finds the address afterwards in the
+    # Bluetooth name (bt-name.sh), which shows "<IP> <network>" for some
+    # minutes after each boot.
+    #
+    # Fixed: all of the address boxes are checked and written.
+    #
+    # A request without "ipmode" comes from an older copy of the page, which
+    # always sent a fixed address. Treat it as fixed when it has an IP address,
+    # and as automatic when it has none.
+    ipmode = _clean(form.get("ipmode"))
+    if not ipmode:
+        ipmode = "static" if _clean(form.get("ipaddr")) else "dhcp"
+    if ipmode not in ("dhcp", "static"):
+        raise ValueError("The address setting must be automatic or fixed.")
 
-    for label, val in (("IP address", ipaddr), ("gateway", gateway), ("DNS server", dns)):
-        if not val:
-            raise ValueError("The %s is required." % label)
-        if not _valid_ipv4(val):
-            raise ValueError("The %s must be a valid IPv4 address." % label)
+    if ipmode == "static":
+        ipaddr = _clean(form.get("ipaddr"))
+        gateway = _clean(form.get("gateway"))
+        dns = _clean(form.get("dns")) or DEFAULT_DNS
+        prefix = _clean(form.get("ipprefix")) or DEFAULT_PREFIX
 
-    if not prefix.isdigit() or not 0 <= int(prefix) <= 32:
-        raise ValueError("The network prefix must be a number from 0 to 32.")
+        for label, val in (("IP address", ipaddr), ("gateway", gateway), ("DNS server", dns)):
+            if not val:
+                raise ValueError("The %s is required for a fixed address." % label)
+            if not _valid_ipv4(val):
+                raise ValueError("The %s must be a valid IPv4 address." % label)
 
-    lines.append("IPADDR=%s" % shlex.quote(ipaddr))
-    lines.append("GATEWAY=%s" % shlex.quote(gateway))
-    lines.append("DNS=%s" % shlex.quote(dns))
-    lines.append("IPPREFIX=%s" % shlex.quote(prefix))
+        if not prefix.isdigit() or not 0 <= int(prefix) <= 32:
+            raise ValueError("The network prefix must be a number from 0 to 32.")
+
+        lines.append("IPADDR=%s" % shlex.quote(ipaddr))
+        lines.append("GATEWAY=%s" % shlex.quote(gateway))
+        lines.append("DNS=%s" % shlex.quote(dns))
+        lines.append("IPPREFIX=%s" % shlex.quote(prefix))
 
     # Carry the operator's hotspot choice forward, so a Pi that has been set up
     # keeps raising the hotspot name its owner picked if Wi-Fi fails later.
@@ -201,11 +216,11 @@ def list_saved():
 
 
 def address_defaults():
-    """Address values to prefill the form with.
+    """Address values to prefill the fixed-address boxes with.
 
-    The fields are required, so an empty form means typing four things from
-    scratch on a phone. Prefilling gives the operator something to correct
-    instead.
+    The boxes are only used when the operator picks a fixed address, but then
+    all of them are needed, and typing four things from scratch on a phone is
+    slow. Prefilling gives the operator something to correct instead.
 
     Preference order, most likely first:
       1. The active config - this device's own last known address. Re-entering
@@ -446,6 +461,10 @@ PAGE = r"""<!DOCTYPE html>
   .admin a:hover { text-decoration: underline; }
   .admin .hint { margin-bottom: 0; }
   .hint { color: #666; font-size: .8rem; margin-top: .4rem; }
+  label.choice { display: flex; align-items: center; gap: .5rem;
+                 font-size: .95rem; margin: .4rem 0; cursor: pointer; }
+  label.choice input { width: auto; margin: 0; }
+  fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   @media (prefers-color-scheme: dark) {
     .card { border-color: #444; }
     .sub, .meta, .hint { color: #aaa; }
@@ -459,8 +478,8 @@ PAGE = r"""<!DOCTYPE html>
 <body>
 <h1>Wi-Fi setup</h1>
 <p class="sub">This device could not join a network, so it started its own.
-Pick a network below or enter one by hand, along with the fixed address you want
-this device to use. The details are tested before anything is saved.</p>
+Pick a network below or enter one by hand. The network name and password are
+enough. The details are tested before anything is saved.</p>
 
 <!-- The quiz server runs on every path through start-hotspot.sh, the recovery
      hotspot included, and nginx proxies /admin/ to it whether or not the device
@@ -502,29 +521,49 @@ this device to use. The details are tested before anything is saved.</p>
   <p class="hint">Give it a name to keep it in the list above for next time.</p>
 
   <fieldset>
-    <legend>Fixed address</legend>
-    <p class="hint">Required. This is the address you will use to reach this
-    device after it reboots. Pick one your router will not hand out to anything
-    else, or two devices end up sharing it.</p>
+    <legend>Address of this device</legend>
+    <label class="choice">
+      <input type="radio" name="ipmode" id="ipmodeDhcp" value="dhcp" checked>
+      Automatic: the router gives the address
+    </label>
+    <label class="choice">
+      <input type="radio" name="ipmode" id="ipmodeStatic" value="static">
+      Fixed address: I type it in
+    </label>
 
-    <label for="ipaddr">IP address for this device</label>
-    <input id="ipaddr" name="ipaddr" required
-           pattern="(\d{1,3}\.){3}\d{1,3}" placeholder="192.168.1.50">
+    <p class="hint" id="dhcpHint">To find the address after the reboot, scan for
+    Bluetooth devices on a phone or laptop for up to 10 minutes after the device
+    starts. Its Bluetooth name shows the address and the network, for example
+    "192.168.1.100 SchoolWiFi". On an iPhone, use a scanner app such as nRF
+    Connect or LightBlue. The router may give a different address after a
+    reboot.</p>
 
-    <label for="gateway">Router address (gateway)</label>
-    <input id="gateway" name="gateway" required
-           pattern="(\d{1,3}\.){3}\d{1,3}" placeholder="192.168.1.1">
+    <!-- A disabled fieldset is skipped by the browser's form checks, so the
+         "required" boxes inside only count when a fixed address is picked. -->
+    <fieldset id="staticFields" class="plain" disabled hidden>
+      <p class="hint">This is the address you will use to reach this device
+      after it reboots. Pick one your router will not hand out to anything
+      else, or two devices end up sharing it.</p>
 
-    <label for="dns">DNS server</label>
-    <input id="dns" name="dns" required
-           pattern="(\d{1,3}\.){3}\d{1,3}" value="8.8.8.8">
+      <label for="ipaddr">IP address for this device</label>
+      <input id="ipaddr" name="ipaddr" required
+             pattern="(\d{1,3}\.){3}\d{1,3}" placeholder="192.168.1.50">
 
-    <label for="ipprefix">Prefix length</label>
-    <input id="ipprefix" name="ipprefix" required
-           inputmode="numeric" pattern="\d{1,2}" value="24">
-    <p class="hint">24 suits almost every home and school network. Change it
-    only if you know yours is different.</p>
-    <p class="hint" id="addrSource" style="display:none"></p>
+      <label for="gateway">Router address (gateway)</label>
+      <input id="gateway" name="gateway" required
+             pattern="(\d{1,3}\.){3}\d{1,3}" placeholder="192.168.1.1">
+
+      <label for="dns">DNS server</label>
+      <input id="dns" name="dns" required
+             pattern="(\d{1,3}\.){3}\d{1,3}" value="8.8.8.8">
+
+      <label for="ipprefix">Prefix length</label>
+      <input id="ipprefix" name="ipprefix" required
+             inputmode="numeric" pattern="\d{1,2}" value="24">
+      <p class="hint">24 suits almost every home and school network. Change it
+      only if you know yours is different.</p>
+      <p class="hint" id="addrSource" style="display:none"></p>
+    </fieldset>
   </fieldset>
 
   <button type="submit" id="submit" class="wide">Test and save</button>
@@ -536,10 +575,28 @@ var banner = document.getElementById('banner');
 var polling = null;
 var addressDefaults = null;
 var defaultsApplied = false;
+// The address mode of the test in progress, so the result can say where to
+// find the address afterwards.
+var testMode = 'dhcp';
 
-// Fill the address boxes so they are never empty. They are required, and
-// typing four values from scratch on a phone is the worst version of this
-// form. With force=false only empty boxes are touched, so a reload after a
+// Show the fixed-address boxes only when a fixed address is picked. While they
+// are hidden, their fieldset is disabled, so the browser does not ask for them.
+function setIpMode(mode) {
+  var fixed = mode === 'static';
+  document.getElementById(fixed ? 'ipmodeStatic' : 'ipmodeDhcp').checked = true;
+  var fields = document.getElementById('staticFields');
+  fields.disabled = !fixed;
+  fields.hidden = !fixed;
+  document.getElementById('dhcpHint').style.display = fixed ? 'none' : 'block';
+}
+
+function currentIpMode() {
+  return document.getElementById('ipmodeStatic').checked ? 'static' : 'dhcp';
+}
+
+// Fill the fixed-address boxes so they are never empty. When a fixed address
+// is picked they are all required, and typing four values from scratch on a
+// phone is the worst version of this form. With force=false only empty boxes are touched, so a reload after a
 // test cannot overwrite what the operator is in the middle of typing.
 function applyDefaults(force) {
   if (!addressDefaults) { return; }
@@ -601,13 +658,16 @@ function loadSaved() {
       ssid.textContent = net.ssid;
       var meta = document.createElement('div');
       meta.className = 'meta';
-      meta.textContent = net.name + (net.static ? ' · static ' + net.static : '');
+      meta.textContent = net.name + ' · '
+                       + (net.static ? 'fixed address ' + net.static : 'automatic address');
       left.appendChild(ssid);
       left.appendChild(meta);
       var right = document.createElement('div');
       var use = document.createElement('button');
       use.textContent = 'Use';
-      use.onclick = function () { startTest({ use_saved: true, name: net.name }); };
+      use.onclick = function () {
+        startTest({ use_saved: true, name: net.name }, net.static ? 'static' : 'dhcp');
+      };
       var edit = document.createElement('button');
       edit.className = 'ghost';
       edit.textContent = 'Edit';
@@ -665,11 +725,18 @@ function rescan() {
 function startEdit(net) {
   document.getElementById('ssid').value = net.ssid || '';
   document.getElementById('name').value = net.name || '';
-  document.getElementById('ipaddr').value = net.ipaddr || '';
-  document.getElementById('gateway').value = net.gateway || '';
-  document.getElementById('dns').value = net.dns || '8.8.8.8';
-  document.getElementById('ipprefix').value = net.ipprefix || '24';
   document.getElementById('password').value = '';
+  if (net.static) {
+    document.getElementById('ipaddr').value = net.ipaddr || '';
+    document.getElementById('gateway').value = net.gateway || '';
+    document.getElementById('dns').value = net.dns || '8.8.8.8';
+    document.getElementById('ipprefix').value = net.ipprefix || '24';
+    setIpMode('static');
+  } else {
+    // Keep the prefilled boxes, in case the operator switches to fixed.
+    applyDefaults(true);
+    setIpMode('dhcp');
+  }
 
   document.getElementById('formTitle').textContent = 'Correct this network';
   var note = document.getElementById('editing');
@@ -686,13 +753,15 @@ function startEdit(net) {
 function cancelEdit() {
   document.getElementById('form').reset();
   applyDefaults(true);
+  setIpMode('dhcp');
   document.getElementById('formTitle').textContent = 'Add a network';
   document.getElementById('editing').style.display = 'none';
   document.getElementById('submit').textContent = 'Test and save';
   document.getElementById('cancelEdit').style.display = 'none';
 }
 
-function startTest(payload) {
+function startTest(payload, mode) {
+  testMode = mode;
   document.getElementById('submit').disabled = true;
   document.getElementById('result').style.display = 'none';
   show('busy', 'Testing… this device is leaving the hotspot, so this page will '
@@ -725,8 +794,14 @@ function pollStatus() {
         if (s.state === 'ok') {
           clearInterval(polling);
           polling = null;
-          show('ok', 'Connected to "' + s.ssid + '"'
-             + (s.ip ? ' (address ' + s.ip + ')' : '') + '. Saved as the network to use.');
+          var text = 'Connected to "' + s.ssid + '"'
+             + (s.ip ? ' (address ' + s.ip + ')' : '') + '. Saved as the network to use.';
+          if (testMode === 'dhcp') {
+            text += ' The router picks the address, so it may be different after '
+                  + 'the reboot. The Bluetooth name of this device shows it for '
+                  + '10 minutes after it starts.';
+          }
+          show('ok', text);
           document.getElementById('result').style.display = 'block';
           document.getElementById('submit').disabled = false;
           // The entry is correct now, so drop out of editing mode.
@@ -748,18 +823,26 @@ function pollStatus() {
 
 document.getElementById('form').onsubmit = function (ev) {
   ev.preventDefault();
-  startTest({
+  var mode = currentIpMode();
+  var payload = {
     ssid: document.getElementById('ssid').value,
     password: document.getElementById('password').value,
     name: document.getElementById('name').value,
-    ipaddr: document.getElementById('ipaddr').value,
-    gateway: document.getElementById('gateway').value,
-    dns: document.getElementById('dns').value,
-    ipprefix: document.getElementById('ipprefix').value
-  });
+    ipmode: mode
+  };
+  if (mode === 'static') {
+    payload.ipaddr = document.getElementById('ipaddr').value;
+    payload.gateway = document.getElementById('gateway').value;
+    payload.dns = document.getElementById('dns').value;
+    payload.ipprefix = document.getElementById('ipprefix').value;
+  }
+  startTest(payload, mode);
 };
 
 document.getElementById('rescan').onclick = rescan;
+document.getElementById('ipmodeDhcp').onchange = function () { setIpMode('dhcp'); };
+document.getElementById('ipmodeStatic').onchange = function () { setIpMode('static'); };
+setIpMode('dhcp');
 document.getElementById('cancelEdit').onclick = cancelEdit;
 
 document.getElementById('reboot').onclick = function () {
