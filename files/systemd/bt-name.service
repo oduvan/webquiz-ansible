@@ -1,0 +1,27 @@
+[Unit]
+Description=Show the IP address and Wi-Fi network as the Bluetooth name
+Documentation=https://github.com/oduvan/webquiz-ansible
+Wants=bluetooth.service
+After=bluetooth.service
+# bluetoothd removes every BLE beacon when it starts. PartOf= reruns this
+# service whenever bluetooth.service restarts, so the beacon comes back.
+PartOf=bluetooth.service
+# The NetworkManager hook restarts this service on every Wi-Fi change, and at
+# boot the Wi-Fi setup makes several changes within a few seconds. systemd
+# normally refuses more than 5 starts in 10 seconds ("Start request repeated
+# too quickly"), so the last change, the one that matters, would be lost and
+# the name would stay at what an earlier run saw. The script is cheap, so turn
+# that limit off.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# Stays "active" after the script exits, so the NetworkManager hook's
+# "systemctl restart" reruns it on each network change.
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/bt-name.sh
+
+[Install]
+# Runs at boot as soon as Bluetooth is up. The network may not be ready yet;
+# the NetworkManager hook updates the name when it is.
+WantedBy=bluetooth.service

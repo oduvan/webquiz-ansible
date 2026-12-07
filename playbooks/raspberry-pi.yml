@@ -265,3 +265,58 @@
     enabled: yes
     daemon_reload: yes
 
+# Bluetooth name: shows the IP address and Wi-Fi network for 10 minutes after
+# boot. See files/scripts/bt-name.sh.
+#
+# This is a nice-to-have, so it comes last and may not break the deploy. If any
+# step here fails, the rescue below prints a warning and the run still ends as
+# a success. Nothing else depends on these services, so the rest of the device
+# works without them.
+- name: Bluetooth name
+  block:
+    - name: Copy the Bluetooth name script
+      copy:
+        src: ../files/scripts/bt-name.sh
+        dest: /usr/local/bin/bt-name.sh
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Copy the Bluetooth name systemd files
+      copy:
+        src: "../files/systemd/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - bt-name.service
+        - bt-name-off.service
+        - bt-name-off.timer
+
+    # Reruns bt-name.service every time the Wi-Fi changes.
+    - name: Copy the NetworkManager hook for the Bluetooth name
+      copy:
+        src: ../files/NetworkManager/dispatcher.d/90-bt-name
+        dest: /etc/NetworkManager/dispatcher.d/90-bt-name
+        owner: root
+        group: root
+        mode: '0755'
+
+    # Enable only. They run at boot: bt-name when Bluetooth starts, and the
+    # timer 10 minutes after boot.
+    - name: Enable the Bluetooth name services
+      systemd:
+        name: "{{ item }}"
+        enabled: yes
+        daemon_reload: yes
+      loop:
+        - bt-name.service
+        - bt-name-off.timer
+
+  rescue:
+    - name: Warn that the Bluetooth name is not set up
+      debug:
+        msg: >-
+          WARNING: setting up the Bluetooth name failed (see the error above).
+          Everything else is set up; the device works without it.

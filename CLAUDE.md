@@ -25,3 +25,4 @@ ansible-pull -U https://github.com/oduvan/webquiz-ansible.git site.yml
 - User 'oduvan' creation with sudo access
 - Python virtual environment '/home/oduvan/webquiz_env' with webquiz package
 - Timezone configuration (default: UTC)
+- Bluetooth name shows the IP address and Wi-Fi network for 10 minutes after boot (`bt-name.sh`)

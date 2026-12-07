@@ -54,6 +54,8 @@ ansible-pull -U https://github.com/oduvan/webquiz-ansible.git site.yml
 - Configures exfat partition mounting at /mnt/data
 - Installs hotspot management scripts and services
 - Serves a Wi-Fi setup page when the device has no network (see below)
+- Shows its IP address and Wi-Fi network as its Bluetooth name for 10 minutes
+  after boot (see below)
 - **Configures an ansible-pull service that runs once at every boot**, logging
   to `/mnt/data/ansible-pull.log`
 
@@ -220,6 +222,32 @@ the recovery hotspot is up. It is not started when the device is on a normal
 network, and not started when you asked for hotspot-only mode by setting
 `HOTSPOT_SSID` without an `SSID` - in that case students are on the network and
 the captive portal keeps showing the quiz.
+
+## Finding the Device with Bluetooth
+
+After the device joins a network, it is hard to tell which network it picked
+and what address it got. To answer that, the device puts both into its
+Bluetooth name:
+
+```
+192.168.1.100 SchoolWiFi   on a Wi-Fi network
+10.42.0.1 webquiz-setup    running a hotspot: join it and open the address
+webquiz no network         not connected, or no address yet
+```
+
+Scan for Bluetooth devices from a phone or laptop to see it. Android phones and
+laptops show it in their normal Bluetooth settings. iPhones do not list it in
+Settings, but scanner apps such as nRF Connect or LightBlue show it.
+
+- The name follows the network: a NetworkManager hook
+  (`/etc/NetworkManager/dispatcher.d/90-bt-name`) reruns `bt-name.service` on
+  every Wi-Fi change.
+- Pairing is off, so nobody can pair with the device.
+- To save power, `bt-name-off.timer` switches Bluetooth off 10 minutes after
+  boot. Change `OnBootSec=` in `files/systemd/bt-name-off.timer` to make that
+  time longer or shorter. The next boot shows the name again.
+
+The script is `files/scripts/bt-name.sh`.
 
 ## Image Pre-configuration
 
