@@ -64,39 +64,64 @@
     groups: sudo
   when: user_check.ansible_facts.getent_passwd.oduvan is not defined
 
-- name: Check if webquiz virtual environment exists
-  stat:
-    path: /home/oduvan/venv_webquiz/bin/python
-  register: venv_check
-
-- name: Create Python virtual environment for webquiz
-  command: python3 -m venv /home/oduvan/venv_webquiz
-  become_user: oduvan
-  when: not venv_check.stat.exists
+# WebQuiz is one ready-made program file (the Go version). The version is set
+# in site.yml. The new file replaces the old one in a single step, so this is
+# safe while the quiz is running. The running quiz keeps the old version until
+# the next boot.
+- name: Check the system architecture
+  command: dpkg --print-architecture
+  register: dpkg_arch
+  changed_when: false
 
 - name: Check installed webquiz version
-  command: /home/oduvan/venv_webquiz/bin/pip show webquiz
-  become_user: oduvan
+  command: /usr/local/bin/webquiz --version
   register: webquiz_installed
   failed_when: false
   changed_when: false
 
-- name: Install webquiz package in virtual environment
-  command: /home/oduvan/venv_webquiz/bin/pip install --timeout 120 https://github.com/oduvan/webquiz/releases/download/v1.20/webquiz-1.20.tar.gz
-  become_user: oduvan
-  register: pip_install_result
-  retries: 3
-  delay: 10
-  until: pip_install_result.rc == 0
-  when: "webquiz_installed.rc != 0 or 'Version: 1.20' not in webquiz_installed.stdout"
+- name: Install webquiz
+  when: webquiz_installed.stdout | default('') != 'webquiz ' ~ webquiz_version
+  vars:
+    # 64-bit systems use the arm64 file, 32-bit systems use the arm file.
+    webquiz_file: "webquiz-linux-{{ {'arm64': 'arm64', 'armhf': 'arm'}[dpkg_arch.stdout] }}"
+    webquiz_download_dir: "/var/cache/webquiz/{{ webquiz_version }}"
+  block:
+    - name: Create the webquiz download directory
+      file:
+        path: "{{ webquiz_download_dir }}"
+        state: directory
+        mode: '0755'
 
-- name: Set ownership of venv_webquiz directory
-  file:
-    path: /home/oduvan/venv_webquiz
-    owner: oduvan
-    group: oduvan
-    recurse: yes
-  when: not venv_check.stat.exists
+    - name: Download webquiz
+      get_url:
+        url: "{{ webquiz_releases_url }}/v{{ webquiz_version }}/{{ webquiz_file }}.zip"
+        dest: "{{ webquiz_download_dir }}/{{ webquiz_file }}.zip"
+        mode: '0644'
+        timeout: 120
+      register: webquiz_download
+      retries: 3
+      delay: 10
+      until: webquiz_download is succeeded
+
+    - name: Unpack webquiz
+      unarchive:
+        src: "{{ webquiz_download_dir }}/{{ webquiz_file }}.zip"
+        dest: "{{ webquiz_download_dir }}"
+        remote_src: yes
+
+    - name: Copy the webquiz program into place
+      copy:
+        src: "{{ webquiz_download_dir }}/{{ webquiz_file }}"
+        dest: /usr/local/bin/webquiz
+        owner: root
+        group: root
+        mode: '0755'
+        remote_src: yes
+
+    - name: Remove the webquiz download
+      file:
+        path: "{{ webquiz_download_dir }}"
+        state: absent
 
 - name: Create /mnt/data directory
   file:

@@ -46,11 +46,11 @@ ansible-pull -U https://github.com/oduvan/webquiz-ansible.git site.yml
 ## What it does
 
 - Updates the package cache and upgrades all system packages
-- Installs essential packages (git, curl, vim, htop, python3-pip, python3-venv)
+- Installs essential packages (git, curl, vim, htop, unzip, python3-aiohttp)
 - Enables SSH service
 - Installs and configures nginx web server
 - Creates user 'oduvan' with sudo access
-- Sets up Python virtual environment with webquiz package
+- Installs WebQuiz (the Go version) as one program file, `/usr/local/bin/webquiz`
 - Configures exfat partition mounting at /mnt/data
 - Installs hotspot management scripts and services
 - Serves a Wi-Fi setup page when the device has no network (see below)
@@ -128,6 +128,27 @@ echo "new-branch-name" | sudo tee /mnt/data/ansible-branch
 ```
 
 The next ansible-pull run will use the new branch.
+
+## WebQuiz Version
+
+The device runs the Go version of WebQuiz from the
+[webquiz-go releases](https://github.com/oduvan/webquiz-go/releases). The
+version is one line in `site.yml`:
+
+```yaml
+webquiz_version: "2.1.0"
+```
+
+To test another version, change that line on a branch and point one device at
+the branch (see "Manual Branch Change" above). The other devices stay on
+`master`.
+
+A new version is installed during the ansible-pull run, but the quiz that is
+already running is not stopped. The new version starts at the next boot.
+
+The files on the data partition (quizzes, results, `server.conf`) are the same
+for the Go version and the older Python version. The old Python version in
+`/home/oduvan/venv_webquiz` is no longer used, but it is not deleted.
 
 ## Wi-Fi Setup Page
 

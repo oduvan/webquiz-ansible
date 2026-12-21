@@ -23,6 +23,6 @@ ansible-pull -U https://github.com/oduvan/webquiz-ansible.git site.yml
 - SSH service enablement
 - Nginx web server installation and configuration
 - User 'oduvan' creation with sudo access
-- Python virtual environment '/home/oduvan/webquiz_env' with webquiz package
+- WebQuiz, the Go version: one program file `/usr/local/bin/webquiz` from the webquiz-go releases, version set by `webquiz_version` in `site.yml`
 - Timezone configuration (default: UTC)
 - Bluetooth name shows the IP address and Wi-Fi network for 10 minutes after boot (`bt-name.sh`)

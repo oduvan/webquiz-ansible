@@ -4,6 +4,13 @@
   become: yes
   gather_facts: no
 
+  vars:
+    # The WebQuiz version to install, from the releases of oduvan/webquiz-go.
+    # To try another version, change this line on a branch and point a device
+    # at that branch (see "Branch Configuration" in README.md).
+    webquiz_version: "2.1.0"
+    webquiz_releases_url: https://github.com/oduvan/webquiz-go/releases/download
+
   tasks:
     - name: Install essential packages
       apt:
@@ -12,8 +19,9 @@
           - curl
           - vim
           - htop
-          - python3-pip
-          - python3-venv
+          - unzip
+          # For the Wi-Fi setup page (wifi-setup-server.py)
+          - python3-aiohttp
         state: present
         cache_valid_time: 2592000
         

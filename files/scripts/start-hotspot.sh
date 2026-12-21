@@ -20,14 +20,15 @@ set -u
 # shellcheck source=/dev/null
 . "${WIFI_LIB:-/usr/local/bin/wifi-lib.sh}"
 
-VENV_PATH="${VENV_PATH:-/home/oduvan/venv_webquiz}"
+WEBQUIZ_BIN="${WEBQUIZ_BIN:-/usr/local/bin/webquiz}"
 
 start_webserver() {
   log "Starting web server and webquiz application"
   python3 /usr/local/bin/create_index_html.py
-  # shellcheck source=/dev/null
-  source "$VENV_PATH/bin/activate" && \
-    webquiz --config /mnt/data/webquiz/server.conf --url-format "http://{IP}/webquiz/" &
+  # WEBQUIZ_BINARY_DIR: keep every file webquiz makes on the data partition.
+  # WEBQUIZ_IS_BINARY=0: do not try to open a browser, there is no screen here.
+  WEBQUIZ_BINARY_DIR=/mnt/data/webquiz WEBQUIZ_IS_BINARY=0 \
+    "$WEBQUIZ_BIN" --config /mnt/data/webquiz/server.conf --url-format "http://{IP}/webquiz/" &
 }
 
 start_setup_page() {

@@ -19,7 +19,7 @@ This document outlines the performance optimizations implemented to reduce ansib
 ### 3. Task Idempotency Improvements
 - **File checksum comparison**: Only copy files when content changes
 - **User existence checks**: Skip user creation if user already exists
-- **Virtual environment checks**: Skip venv creation if already exists
+- **WebQuiz version check**: Download the program only when the version changes
 - **Mount point checks**: Skip mounting if already mounted
 
 ### 4. Batch Operations
