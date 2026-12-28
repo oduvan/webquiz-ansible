@@ -256,15 +256,24 @@ the captive portal keeps showing the quiz.
 The setup page above works only while the device has no network. To change the
 settings of a device that is already on a network, open the WebQuiz file manager
 (`http://<address of the device>/files/`), enter the master key and choose the
-**Wi-Fi** tab. It edits the same `/mnt/data/wifi.conf`: the network, the
-password, an automatic or fixed address, and the hotspot.
+**Wi-Fi** tab. It works with the same files as the setup page: the active
+network in `/mnt/data/wifi.conf` and the saved networks in `/mnt/data/wifi/`.
 
-- The tab only writes the file. It does not test the network. The new settings
+- Every network can be changed in a form or as text: the name, the password, an
+  automatic or fixed address, and, for the active settings, the hotspot.
+- **Use** puts a saved network into `wifi.conf` and keeps the hotspot. If the
+  network that was there is not saved yet, it is saved first.
+- The tab only writes the files. It does not test the network. The new settings
   work after the next reboot. If the device cannot join the network then, it
   starts its hotspot with the setup page, as described above.
-- The tab never shows the saved passwords.
+- The form never shows the saved passwords. The text does, because it is the
+  whole file.
+- The text may have only notes and the settings of `wifi.conf.example`, because
+  `start-hotspot.sh` runs the file as root. Commands are refused.
 - `start-hotspot.sh` turns the tab on: it gives WebQuiz the path of the file in
-  the variable `WEBQUIZ_WIFI_CONF`.
+  the variable `WEBQUIZ_WIFI_CONF`. WebQuiz runs on any computer, so without the
+  variable it does not know that this is a Raspberry Pi. It finds the folder
+  `wifi/` next to that file.
 - It needs a WebQuiz version newer than 2.1.0. An older version ignores the
   variable and has no such tab.
 
