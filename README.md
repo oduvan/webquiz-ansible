@@ -54,6 +54,7 @@ ansible-pull -U https://github.com/oduvan/webquiz-ansible.git site.yml
 - Configures exfat partition mounting at /mnt/data
 - Installs hotspot management scripts and services
 - Serves a Wi-Fi setup page when the device has no network (see below)
+- Lets you change the Wi-Fi settings in the WebQuiz file manager (see below)
 - Shows its IP address and Wi-Fi network as its Bluetooth name for 10 minutes
   after boot (see below)
 - **Configures an ansible-pull service that runs once at every boot**, logging
@@ -249,6 +250,23 @@ the recovery hotspot is up. It is not started when the device is on a normal
 network, and not started when you asked for hotspot-only mode by setting
 `HOTSPOT_SSID` without an `SSID` - in that case students are on the network and
 the captive portal keeps showing the quiz.
+
+## Wi-Fi Tab in the File Manager
+
+The setup page above works only while the device has no network. To change the
+settings of a device that is already on a network, open the WebQuiz file manager
+(`http://<address of the device>/files/`), enter the master key and choose the
+**Wi-Fi** tab. It edits the same `/mnt/data/wifi.conf`: the network, the
+password, an automatic or fixed address, and the hotspot.
+
+- The tab only writes the file. It does not test the network. The new settings
+  work after the next reboot. If the device cannot join the network then, it
+  starts its hotspot with the setup page, as described above.
+- The tab never shows the saved passwords.
+- `start-hotspot.sh` turns the tab on: it gives WebQuiz the path of the file in
+  the variable `WEBQUIZ_WIFI_CONF`.
+- It needs a WebQuiz version newer than 2.1.0. An older version ignores the
+  variable and has no such tab.
 
 ## Finding the Device with Bluetooth
 

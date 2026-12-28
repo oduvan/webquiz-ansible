@@ -1,6 +1,13 @@
 # WiFi Configuration for start-hotspot.sh
 # Copy this file to /mnt/data/wifi.conf and uncomment/modify as needed
 #
+# You can also change these settings in a browser: open the WebQuiz file manager
+# (http://<address of the device>/files/) and choose the Wi-Fi tab. It needs a
+# WebQuiz version newer than 2.1.0.
+#
+# This file is read as a shell script. Put values in single quotes and leave no
+# spaces around "=".
+#
 # AUTOMATIC FALLBACK: If both WiFi and Hotspot are configured, the script will
 # try WiFi first and automatically fall back to Hotspot if WiFi connection fails.
 
@@ -9,14 +16,14 @@
 # ============================================================================
 # Required: SSID and PASSWORD
 
-#SSID="YourHomeNetwork"
-#PASSWORD="your-wifi-password"
+#SSID='YourHomeNetwork'
+#PASSWORD='your-wifi-password'
 
 # Optional: Static IP configuration (DHCP will be used if not all present)
-#IPADDR="192.168.1.100"
-#GATEWAY="192.168.1.1"
-#DNS="8.8.8.8"
-#IPPREFIX="24"
+#IPADDR='192.168.1.100'
+#GATEWAY='192.168.1.1'
+#DNS='8.8.8.8'
+#IPPREFIX='24'
 
 # ============================================================================
 # HOTSPOT MODE (create a WiFi access point)
@@ -24,8 +31,8 @@
 # Required: HOTSPOT_SSID
 # Optional: HOTSPOT_PASSWORD (if omitted, creates an open/unsecured network)
 
-#HOTSPOT_SSID="RaspberryPi-Hotspot"
-#HOTSPOT_PASSWORD="myhotspotpass"
+#HOTSPOT_SSID='RaspberryPi-Hotspot'
+#HOTSPOT_PASSWORD='myhotspotpass'
 
 # ============================================================================
 # NOTES

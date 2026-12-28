@@ -27,7 +27,10 @@ start_webserver() {
   python3 /usr/local/bin/create_index_html.py
   # WEBQUIZ_BINARY_DIR: keep every file webquiz makes on the data partition.
   # WEBQUIZ_IS_BINARY=0: do not try to open a browser, there is no screen here.
+  # WEBQUIZ_WIFI_CONF: show the Wi-Fi tab in the file manager, which edits this
+  # file. A webquiz version without that tab ignores the variable.
   WEBQUIZ_BINARY_DIR=/mnt/data/webquiz WEBQUIZ_IS_BINARY=0 \
+    WEBQUIZ_WIFI_CONF="$ACTIVE_CONF" \
     "$WEBQUIZ_BIN" --config /mnt/data/webquiz/server.conf --url-format "http://{IP}/webquiz/" &
 }
 
